@@ -1,7 +1,7 @@
 // North Bergen Constituent Chatbot - deployable backend (Render)
 // Answers come first from a verified local index (data/index.json,
 // data/meetings.json). Questions the index does not cover are sent to the
-// Meta Model API only when MODEL_API_KEY is set, and only with context from
+// model API only when MODEL_API_KEY is set, and only with context from
 // the approved trusted sources list (data/trusted-sources.json). Otherwise
 // they return the Township Help Desk fallback. No personal information is
 // collected or stored. Question logging: matched questions are logged as topic counts only; unmatched question text is logged so index gaps can be fixed (see README).
@@ -13,7 +13,8 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const MODEL_API_KEY = process.env.MODEL_API_KEY || '';
-const MODEL_ID = process.env.MODEL_ID || 'muse-wonder-1.0';
+const MODEL_API_URL = (process.env.MODEL_API_URL || 'https://api.openai.com').replace(/\/+$/, '');
+const MODEL_ID = process.env.MODEL_ID || 'gpt-4o-mini';
 
 const loadJson = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'data', name), 'utf8'));
 const index = loadJson('index.json');
@@ -300,7 +301,7 @@ function buildModelContext() {
   return facts.join('\n\n');
 }
 
-// Shared Meta Model API call for askModel and rewriteQuestion: returns the
+// Shared model API call for askModel and rewriteQuestion: returns the
 // response text, or null on any failure. Failure diagnostics are permanent
 // and deliberately minimal: one console.error line per failure, which lands
 // in the Render service logs. They never include the API key, the
@@ -309,7 +310,7 @@ async function callModel(prompt, maxOutputTokens) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
   try {
-    const res = await fetch('https://api.meta.ai/v1/responses', {
+    const res = await fetch(`${MODEL_API_URL}/v1/responses`, {
       method: 'POST',
       signal: controller.signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${MODEL_API_KEY}` },
@@ -548,7 +549,7 @@ app.listen(PORT, () => {
   // One-time diagnostic: list the models this API key can actually use, so a
   // model_not_found failure names its own fix in the logs. Never logs the key.
   if (MODEL_API_KEY) {
-    fetch('https://api.meta.ai/v1/models', { headers: { Authorization: `Bearer ${MODEL_API_KEY}` } })
+    fetch(`${MODEL_API_URL}/v1/models`, { headers: { Authorization: `Bearer ${MODEL_API_KEY}` } })
       .then(async (res) => {
         const body = await res.text();
         if (!res.ok) {
