@@ -145,21 +145,29 @@ const MEETING_HINTS = [
   'next meeting', 'reunion', 'junta de comisionados', 'proxima reunion'
 ];
 
+// Per-topic keyword score against a space-padded normalized question.
+// Exposed separately from matchTopic so the follow-up rewrite branch can
+// score the history topic against a rewrite with the exact same scoring.
+function scoreTopic(topic, qn) {
+  let score = 0;
+  for (const lang of ['en', 'es']) {
+    for (const kw of topic.keywords[lang] || []) {
+      const nkw = normalize(kw);
+      // Whole-word / whole-phrase matching only: the question is space-padded
+      // (' ' + normalize(q) + ' '), so padding the keyword the same way means
+      // short keywords like "park" can no longer match inside "parking"
+      // (which used to send parking questions to Parks & Recreation).
+      if (nkw && qn.includes(' ' + nkw + ' ')) score += nkw.split(' ').length + 1;
+    }
+  }
+  return score;
+}
+
 function matchTopic(qn) {
   let best = null;
   let bestScore = 0;
   for (const topic of index.topics) {
-    let score = 0;
-    for (const lang of ['en', 'es']) {
-      for (const kw of topic.keywords[lang] || []) {
-        const nkw = normalize(kw);
-        // Whole-word / whole-phrase matching only: the question is space-padded
-        // (' ' + normalize(q) + ' '), so padding the keyword the same way means
-        // short keywords like "park" can no longer match inside "parking"
-        // (which used to send parking questions to Parks & Recreation).
-        if (nkw && qn.includes(' ' + nkw + ' ')) score += nkw.split(' ').length + 1;
-      }
-    }
+    const score = scoreTopic(topic, qn);
     if (score > bestScore) { bestScore = score; best = topic; }
   }
   return bestScore > 0 ? best : null;
@@ -515,26 +523,55 @@ app.post('/api/ask', async (req, res) => {
       if (normalize(rewritten) !== normalize(question)) {
         const rqn = ' ' + normalize(rewritten) + ' ';
 
-        if (isEmergency(rqn)) { logAsk({ lang, matched: true, topicId: 'emergency', modelUsed: true, via: 'rewrite' }); return res.json({ lang, via: 'rewrite', ...emergencyAnswer(lang) }); }
+        if (isEmergency(rqn)) { logAsk({ lang, matched: true, topicId: 'emergency', modelUsed: true, via: 'rewrite', rewritten }); return res.json({ lang, via: 'rewrite', ...emergencyAnswer(lang) }); }
 
         if (NOT_TOWNSHIP.some((w) => rqn.includes(normalize(w)))) {
-          logAsk({ lang, matched: false, question, modelUsed: true, reason: 'not-a-township-service', via: 'rewrite' });
+          logAsk({ lang, matched: false, question, modelUsed: true, reason: 'not-a-township-service', via: 'rewrite', rewritten });
           return res.json({ lang, via: 'rewrite', ...fallbackAnswer(lang, 'not-a-township-service') });
         }
 
         if (MEETING_HINTS.some((h) => rqn.includes(normalize(h)))) {
-          logAsk({ lang, matched: true, topicId: 'meetings', modelUsed: true, via: 'rewrite' });
+          logAsk({ lang, matched: true, topicId: 'meetings', modelUsed: true, via: 'rewrite', rewritten });
           return res.json({ lang, via: 'rewrite', ...meetingAnswer(lang) });
         }
 
         const rTopic = matchTopic(rqn);
-        if (rTopic) {
-          const a = rTopic[lang] || rTopic.en;
-          logAsk({ lang, matched: true, topicId: rTopic.id, modelUsed: true, via: 'rewrite' });
+        // Deterministic history-topic preference. Prompt anchoring alone
+        // did not stop the real model from returning a generic rewrite
+        // ("¿Cuánto cuesta la licencia?") for a follow-up about the topic
+        // the resident just asked about, and a generic rewrite can match
+        // the WRONG topic (clerk-records won the drifted rewrite through
+        // its bare "licencia" keyword) or nothing at all. So when the
+        // most recent history entry names a topic H (its `a` is a topic
+        // id), prefer H over a different rewrite match whenever H itself
+        // scores against the rewrite. If H scores nothing against the
+        // rewrite alone (the drifted case: the rewrite kept no trace of
+        // the subject), score H against the rewrite in context — the
+        // resident's immediately preceding question plus the rewrite —
+        // and prefer H when that score beats the rewrite match's own
+        // score. Reaching this branch at all means the follow-up matched
+        // nothing directly, so it is a referential question and the
+        // just-discussed topic is the resident's most likely subject.
+        const lastHist = history[history.length - 1];
+        const histTopic = lastHist ? (index.topics || []).find((t) => t.id === lastHist.a) || null : null;
+        let chosen = rTopic;
+        if (histTopic && (!rTopic || rTopic.id !== histTopic.id)) {
+          let prefer = scoreTopic(histTopic, rqn) > 0;
+          if (!prefer) {
+            const ctxQn = ' ' + normalize((lastHist.q || '') + ' ' + rewritten) + ' ';
+            const hCtx = scoreTopic(histTopic, ctxQn);
+            const rScore = rTopic ? scoreTopic(rTopic, rqn) : 0;
+            prefer = hCtx > 0 && hCtx > rScore;
+          }
+          if (prefer) chosen = histTopic;
+        }
+        if (chosen) {
+          const a = chosen[lang] || chosen.en;
+          logAsk({ lang, matched: true, topicId: chosen.id, modelUsed: true, via: 'rewrite', rewritten });
           return res.json({
             lang, via: 'rewrite', kind: 'answer',
             lead: a.lead, details: a.details, contact: a.contact,
-            source: rTopic.source, sourceLabel: rTopic.sourceLabel
+            source: chosen.source, sourceLabel: chosen.sourceLabel
           });
         }
       }
