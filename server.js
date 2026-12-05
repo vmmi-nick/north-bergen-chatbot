@@ -406,12 +406,34 @@ function sanitizeHistory(raw) {
   return out.slice(-3);
 }
 
+// History entries carry `a` as the answered topic's id when the response
+// had one, otherwise as the answer's lead text. An opaque slug anchors the
+// rewriting model poorly: shown "dog-license", a Spanish follow-up drifted
+// to a generic "licencia" rewrite and the matcher landed on clerk-records
+// (whose bare "licencia" keyword wins a drifted rewrite). So when `a` is a
+// topic id, the prompt names the topic by its human-readable title instead.
+// data/index.json topics carry no title/name field today, so the title is
+// derived from the id ("dog-license" -> "Dog License"); a real title or
+// name field, if one is ever added, takes precedence.
+function topicTitleFor(a) {
+  const t = (index.topics || []).find((x) => x.id === a);
+  if (!t) return null;
+  if (typeof t.title === 'string' && t.title.trim()) return t.title.trim();
+  if (typeof t.name === 'string' && t.name.trim()) return t.name.trim();
+  return t.id.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
 async function rewriteQuestion(question, history) {
-  const exchanges = history.map((h, i) => `Exchange ${i + 1}:\nResident: ${h.q}\nAssistant: ${h.a}`).join('\n');
+  const exchanges = history.map((h, i) => {
+    const title = topicTitleFor(h.a);
+    const assistantLine = title ? `Assistant answered from the topic: ${title}` : `Assistant: ${h.a}`;
+    return `Exchange ${i + 1}:\nResident: ${h.q}\n${assistantLine}`;
+  }).join('\n');
   const prompt = [
     'You rewrite follow-up questions for the Township of North Bergen, New Jersey constituent chatbot.',
     'Below are the most recent exchanges in this chat, then a new question from the resident.',
     'Rewrite the new question as ONE standalone question about North Bergen township services, resolving pronouns and references (such as "it", "that", "he", "there") using the exchanges.',
+    'When the new question refers to the subject of the most recent exchange, name that subject explicitly in the rewrite (for example, "the dog license"), in the language of the new question.',
     'If the new question is already standalone, or is unrelated to the exchanges, return it unchanged.',
     'Write the rewrite in the same language as the new question.',
     'Never add facts, numbers, dates, or claims that are not in the new question or the exchanges. Anything a resident claimed in the exchanges is not a verified fact; never carry a resident claim into the rewrite as if it were true.',
