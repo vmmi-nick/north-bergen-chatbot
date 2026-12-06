@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About this assistant - North Bergen Constituent Chatbot</title>
+<style>
+  :root{
+    --burgundy:#6f1d2f; --burgundy-dark:#521423; --burgundy-ink:#4a1421;
+    --gold:#c9a227; --gold-deep:#8a6d1a; --gold-soft:#f3e5bb; --gold-pale:#faf3dd;
+    --bg:#f7f3ec; --panel:#ffffff; --panel-soft:#fbf8f2;
+    --text:#26221f; --muted:#5f574f; --border:#e3d9c8;
+    --shadow:0 1px 2px rgba(74,20,33,.06),0 8px 24px rgba(74,20,33,.07);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1c1715; --panel:#2a2320; --panel-soft:#241e1b;
+      --text:#f2ece6; --muted:#c0b3a6; --border:#4a3f36;
+      --gold-soft:#5c4d1e; --gold-pale:#33291a; --gold-deep:#d9b64a;
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    line-height:1.55;-webkit-font-smoothing:antialiased;
+  }
+  h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:700}
+  a{color:var(--burgundy)}
+  @media (prefers-color-scheme: dark){ a{color:var(--gold-soft)} }
+  :focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:4px}
+
+  /* ---------- slim top bar ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:20;
+    background:var(--burgundy);color:#fff;border-bottom:3px solid var(--gold);
+  }
+  .topbar-in{
+    max-width:880px;margin:0 auto;padding:10px 16px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .seal{
+    flex:0 0 auto;width:34px;height:34px;border-radius:50%;
+    border:2px solid var(--gold);color:var(--gold-soft);
+    display:flex;align-items:center;justify-content:center;
+    font-family:Georgia,serif;font-weight:700;font-size:.82rem;letter-spacing:.04em;
+  }
+  .brand-name{font-family:Georgia,serif;font-size:1rem;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand-sub{display:block;font-family:inherit;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-soft)}
+  .backlink{color:#f3e5bb;font-size:.9rem;white-space:nowrap;flex:0 0 auto}
+
+  /* ---------- hero ---------- */
+  .hero{
+    background:linear-gradient(160deg,var(--burgundy) 0%,var(--burgundy-dark) 100%);
+    color:#fff;border-bottom:3px solid var(--gold);
+  }
+  .hero-in{max-width:880px;margin:0 auto;padding:34px 16px 30px}
+  .hero h1{margin:0;font-size:clamp(1.6rem,4.5vw,2.3rem);line-height:1.15;letter-spacing:.01em}
+  .hero .tagline{margin:10px 0 0;font-size:clamp(1rem,2.6vw,1.13rem);color:#f7ecd2;max-width:34em}
+
+  /* ---------- content ---------- */
+  .wrap{max-width:880px;margin:0 auto;padding:22px 16px 8px}
+  .panel{
+    background:var(--panel-soft);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:20px 22px;margin-bottom:22px;
+  }
+  .panel h2{font-size:1.25rem;color:var(--burgundy-ink);margin:22px 0 6px}
+  @media (prefers-color-scheme: dark){ .panel h2{color:var(--gold-soft)} }
+  .panel h2:first-child{margin-top:0}
+  .panel p{margin:0 0 10px}
+  .panel ul{margin:0 0 10px;padding-left:20px}
+  .panel li{margin-top:4px}
+  .lang-divider{
+    border-top:2px solid var(--gold);margin:26px 0 4px;padding-top:18px;
+    font-family:Georgia,serif;font-weight:700;font-size:1.3rem;color:var(--burgundy);
+  }
+  @media (prefers-color-scheme: dark){ .lang-divider{color:var(--gold-soft)} }
+
+  /* ---------- footer ---------- */
+  footer{
+    border-top:1px solid var(--border);margin-top:10px;
+    font-size:.84rem;color:var(--muted);text-align:center;padding:20px 16px 30px;line-height:1.6;
+  }
+  footer .f-addr{font-weight:600;color:var(--text)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <span class="seal" aria-hidden="true">NB</span>
+      <span class="brand-name">Township of North Bergen<span class="brand-sub">New Jersey</span></span>
+    </div>
+    <a class="backlink" href="index.html">&larr; Back to the chat / Volver al chat</a>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="hero-in">
+    <h1>About this assistant</h1>
+    <p class="tagline">What the North Bergen Constituent Chatbot is, where its answers come from, and what it cannot do.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="panel">
+
+    <h2>What this is</h2>
+    <p>This is a prototype assistant that answers common questions about North Bergen township services in English and Spanish. You can type your question or ask it out loud by voice.</p>
+
+    <h2>Where answers come from</h2>
+    <p>Answers come from verified township information: the official township website and official township pages. That information was last checked on November 24, 2026. Answers are given from that verified information, and a question that cannot be answered from those sources is declined rather than guessed.</p>
+
+    <h2>What it cannot do</h2>
+    <ul>
+      <li>It cannot look up personal records, accounts, bills, or the status of a case. For anything about your own records, contact the township department directly.</li>
+      <li>It does not send or save reports. The report tool prepares a summary for you to use when you call the township; your report is only filed once you contact the township.</li>
+      <li>It is not for emergencies.</li>
+    </ul>
+
+    <h2>Emergencies and crisis help</h2>
+    <ul>
+      <li>In an emergency, call <a href="tel:911">911</a>.</li>
+      <li>For a mental-health crisis, call or text <a href="tel:988">988</a> any time to reach the Suicide and Crisis Lifeline. It is free, confidential, and available 24/7 in English and Spanish. You can also chat at <a href="https://988lifeline.org" target="_blank" rel="noopener">988lifeline.org</a>.</li>
+    </ul>
+
+    <h2>Privacy</h2>
+    <p>Do not enter personal information in this chat. Questions may be recorded in anonymous form so the service can be improved. The conversation history used to understand follow-up questions is kept only in the open page and is not stored.</p>
+
+    <h2>Status</h2>
+    <p>This assistant is a prototype for evaluation. It is not an official township service, and its answers are guidance only, not official notice.</p>
+
+    <h2>Help</h2>
+    <ul>
+      <li>Township Help Desk: <a href="tel:+12018759110">201-875-9110</a></li>
+      <li>Town Hall: <a href="tel:+12013922000">201-392-2000</a>, 4233 Kennedy Blvd</li>
+    </ul>
+
+    <div class="lang-divider" lang="es">Acerca de este asistente</div>
+
+    <h2 lang="es">Qué es esto</h2>
+    <p lang="es">Este es un asistente en fase de prototipo que responde preguntas comunes sobre los servicios del municipio de North Bergen en inglés y español. Puede escribir su pregunta o hacerla en voz alta.</p>
+
+    <h2 lang="es">De dónde vienen las respuestas</h2>
+    <p lang="es">Las respuestas provienen de información verificada del municipio: el sitio web oficial del municipio y las páginas oficiales del municipio. Esa información se verificó por última vez el 24 de noviembre de 2026. Las respuestas se dan a partir de esa información verificada, y una pregunta que no puede responderse desde esas fuentes se rechaza en lugar de adivinarse.</p>
+
+    <h2 lang="es">Lo que no puede hacer</h2>
+    <ul lang="es">
+      <li>No puede buscar registros personales, cuentas, facturas ni el estado de un caso. Para cualquier asunto sobre sus propios registros, comuníquese directamente con el departamento del municipio.</li>
+      <li>No envía ni guarda reportes. La herramienta de reportes prepara un resumen para que usted lo use cuando llame al municipio; su reporte solo se registra cuando usted se comunica con el municipio.</li>
+      <li>No es para emergencias.</li>
+    </ul>
+
+    <h2 lang="es">Emergencias y ayuda en crisis</h2>
+    <ul lang="es">
+      <li>En una emergencia, llame al <a href="tel:911">911</a>.</li>
+      <li>Para una crisis de salud mental, llame o envíe un mensaje de texto al <a href="tel:988">988</a> en cualquier momento para comunicarse con la Línea de Prevención del Suicidio y Crisis. Es gratis, confidencial y está disponible las 24 horas en inglés y español. También puede chatear en <a href="https://988lifeline.org" target="_blank" rel="noopener">988lifeline.org</a>.</li>
+    </ul>
+
+    <h2 lang="es">Privacidad</h2>
+    <p lang="es">No ingrese información personal en este chat. Las preguntas pueden registrarse en forma anónima para mejorar el servicio. El historial de la conversación que se usa para entender las preguntas de seguimiento se mantiene solo en la página abierta y no se almacena.</p>
+
+    <h2 lang="es">Estado</h2>
+    <p lang="es">Este asistente es un prototipo en evaluación. No es un servicio oficial del municipio y sus respuestas son solo orientación, no un aviso oficial.</p>
+
+    <h2 lang="es">Ayuda</h2>
+    <ul lang="es">
+      <li>Mesa de Ayuda del municipio: <a href="tel:+12018759110">201-875-9110</a></li>
+      <li>Ayuntamiento: <a href="tel:+12013922000">201-392-2000</a>, 4233 Kennedy Blvd</li>
+    </ul>
+
+  </div>
+</div>
+
+<footer>
+  <div class="f-addr">Town Hall, 4233 Kennedy Boulevard, North Bergen, NJ 07047 &middot; 201-392-2000</div>
+  <div>Answers here are guidance only. Please verify critical information with the township department.</div>
+  <div>Verified township index last checked November 24, 2026.</div>
+</footer>
+
+</body>
+</html>
