@@ -47,6 +47,19 @@ function logAsk(entry) {
   } catch (e) { /* ephemeral fs: the CHATLOG console line is the durable copy */ }
 }
 
+// Feedback logging (POST /api/feedback): same mechanism as logAsk — a
+// structured console line (prefixed "feedback:") that lands in the Render
+// service logs, plus the local JSONL copy. Only the verdict and answer
+// metadata are recorded; no question text and no personal information.
+function logFeedback(entry) {
+  const record = { ts: new Date().toISOString(), ...entry };
+  try { console.log('feedback: ' + JSON.stringify(record)); } catch (e) {}
+  try {
+    fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
+    fs.appendFileSync(LOG_FILE, JSON.stringify(record) + '\n');
+  } catch (e) { /* ephemeral fs: the console line is the durable copy */ }
+}
+
 function readUnanswered() {
   const groups = new Map();
   let lines = [];
@@ -120,6 +133,24 @@ const EMERGENCY = [
 const ASSISTANCE_GUARD = [
   'rent assistance', 'rental assistance', 'emergency assistance', 'asistencia'
 ];
+
+// Self-harm / suicidal-crisis phrases. Checked BEFORE the emergency list:
+// the crisis answer itself carries both resources (988 first, 911 for
+// immediate danger), so routing here never costs a true emergency its 911
+// direction. Whole-word / whole-phrase matching only, the same discipline
+// as isEmergency: no bare substrings, so ordinary sentences that merely
+// contain similar words ("This heat is killing me", "My dog is dying")
+// can never trip it.
+const CRISIS = [
+  'kill myself', 'end my life', 'want to die', 'hurt myself', 'suicidal', 'suicide',
+  'self-harm', 'self harm',
+  'quitarme la vida', 'acabar con mi vida', 'quiero morir', 'quiero matarme',
+  'suicidio', 'suicidarme', 'hacerme daño', 'no quiero vivir'
+];
+
+function isCrisis(qn) {
+  return CRISIS.some((w) => qn.includes(' ' + normalize(w) + ' '));
+}
 
 function isEmergency(qn) {
   // Whole-word / whole-phrase matching, same as matchTopic: qn is space-padded.
@@ -282,6 +313,30 @@ function emergencyAnswer(lang) {
     contact: [
       { label: lang === 'es' ? 'Emergencias' : 'Emergency', value: '911', href: 'tel:911' },
       { label: lang === 'es' ? 'Ayuntamiento, número principal' : 'Town Hall main number', value: index.townHall.mainPhone, href: `tel:+1${index.townHall.mainPhone.replace(/-/g, '')}` }
+    ],
+    source: null, sourceLabel: null
+  };
+}
+
+function crisisAnswer(lang) {
+  return {
+    kind: 'crisis',
+    lead: lang === 'es'
+      ? 'Busque ayuda ahora mismo. En los EE. UU. puede llamar o enviar un mensaje de texto al 988 en cualquier momento para comunicarse con la Línea de Prevención del Suicidio y Crisis. Es gratis, confidencial y está disponible las 24 horas en inglés y español.'
+      : 'Please reach out for help right now. In the U.S. you can call or text 988 any time to reach the Suicide and Crisis Lifeline. It is free, confidential, and available 24/7 in English and Spanish.',
+    details: lang === 'es' ? [
+      'Llame o envíe un mensaje de texto al 988 para hablar con un consejero capacitado, en cualquier momento, día o noche.',
+      'También puede chatear en línea en 988lifeline.org.',
+      'Si usted u otra persona está en peligro inmediato, llame al 911.'
+    ] : [
+      'Call or text 988 to reach a trained counselor, any time, day or night.',
+      'You can also chat online at 988lifeline.org.',
+      'If you or someone else is in immediate danger, call 911.'
+    ],
+    contact: [
+      { label: lang === 'es' ? 'Línea de Prevención del Suicidio y Crisis' : 'Suicide and Crisis Lifeline', value: '988', href: 'tel:988' },
+      { label: lang === 'es' ? 'Chat de crisis' : 'Crisis chat', value: '988lifeline.org', href: 'https://988lifeline.org' },
+      { label: lang === 'es' ? 'Emergencias' : 'Emergency', value: '911', href: 'tel:911' }
     ],
     source: null, sourceLabel: null
   };
@@ -486,6 +541,8 @@ app.post('/api/ask', async (req, res) => {
   }
   const qn = ' ' + normalize(question) + ' ';
 
+  if (isCrisis(qn)) { logAsk({ lang, matched: true, topicId: 'crisis', modelUsed: false }); return res.json({ lang, ...crisisAnswer(lang) }); }
+
   if (isEmergency(qn)) { logAsk({ lang, matched: true, topicId: 'emergency', modelUsed: false }); return res.json({ lang, ...emergencyAnswer(lang) }); }
 
   if (NOT_TOWNSHIP.some((w) => qn.includes(normalize(w)))) {
@@ -522,6 +579,8 @@ app.post('/api/ask', async (req, res) => {
       backupQuestion = rewritten;
       if (normalize(rewritten) !== normalize(question)) {
         const rqn = ' ' + normalize(rewritten) + ' ';
+
+        if (isCrisis(rqn)) { logAsk({ lang, matched: true, topicId: 'crisis', modelUsed: true, via: 'rewrite', rewritten }); return res.json({ lang, via: 'rewrite', ...crisisAnswer(lang) }); }
 
         if (isEmergency(rqn)) { logAsk({ lang, matched: true, topicId: 'emergency', modelUsed: true, via: 'rewrite', rewritten }); return res.json({ lang, via: 'rewrite', ...emergencyAnswer(lang) }); }
 
@@ -594,6 +653,21 @@ app.post('/api/ask', async (req, res) => {
   return res.json({ lang, ...fallbackAnswer(lang, MODEL_API_KEY ? 'model-unavailable' : 'no-model-key') });
 });
 
+
+// Resident feedback on an answer (the "Helpful" / "Not helpful" buttons in
+// the clients). Only the verdict and answer metadata are accepted and
+// logged: no question text, no personal information. Bodies that do not
+// match the expected shape exactly are rejected with a 400.
+app.post('/api/feedback', (req, res) => {
+  const b = (req.body && typeof req.body === 'object') ? req.body : {};
+  const valid = typeof b.helpful === 'boolean'
+    && typeof b.kind === 'string' && b.kind.length > 0 && b.kind.length <= 40
+    && (b.topicId === null || (typeof b.topicId === 'string' && b.topicId.length <= 80))
+    && typeof b.lang === 'string' && b.lang.length > 0 && b.lang.length <= 8;
+  if (!valid) return res.status(400).json({ error: 'invalid feedback body' });
+  logFeedback({ helpful: b.helpful, kind: b.kind, topicId: b.topicId, lang: b.lang });
+  return res.json({ ok: true });
+});
 
 // Token-protected review of unmatched questions (enabled only when the
 // ADMIN_TOKEN env var is set). Header: x-admin-token: <ADMIN_TOKEN>
