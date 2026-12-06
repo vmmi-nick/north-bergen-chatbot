@@ -119,6 +119,17 @@
   @media (prefers-color-scheme: dark){ .contact .ctitle{color:var(--gold-deep)} }
   .contact div{margin-top:3px}
   .source{margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);font-size:.82rem;color:var(--muted)}
+  .msg.bot.alert{border:2px solid var(--burgundy);background:var(--gold-pale)}
+
+  /* ---------- answer feedback ---------- */
+  .feedback{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .fbbtn{
+    background:transparent;border:1px solid var(--border);color:var(--muted);
+    border-radius:999px;padding:4px 12px;cursor:pointer;font:inherit;font-size:.8rem;
+  }
+  .fbbtn:hover{border-color:var(--gold);color:var(--text)}
+  .fbbtn:disabled{opacity:.5;cursor:default}
+  .fb-thanks{font-size:.82rem;color:var(--muted)}
 
   /* ---------- report flow ---------- */
   .chip.report-chip{background:var(--burgundy);border-color:var(--burgundy);color:#fff;font-weight:600}
@@ -249,6 +260,7 @@
   <div class="f-addr">Town Hall, 4233 Kennedy Boulevard, North Bergen, NJ 07047 &middot; 201-392-2000</div>
   <div>Answers here are guidance only. Please verify critical information with the township department.</div>
   <div>Verified township index last checked November 24, 2026.</div>
+  <div><a href="about.html" id="about-link">About this assistant</a></div>
 </footer>
 
 <script>
@@ -260,6 +272,8 @@
       disclaimer: 'Guidance only, not official notice. In an emergency call 911. This chat does not collect personal information.',
       placeholder: 'Ask about township services...', ask: 'Ask', contact: 'Contact',
       source: 'Source', thinking: 'Checking the township sources...',
+      about: 'About this assistant',
+      feedback: { helpful: 'Helpful', notHelpful: 'Not helpful', thanks: 'Thanks for the feedback.' },
       cardsTitle: 'Browse township topics',
       cardsSub: 'Tap a topic and the question is asked for you.',
       tryLabel: 'Try asking:',
@@ -335,6 +349,8 @@
       disclaimer: 'Solo orientación, no es un aviso oficial. En una emergencia llame al 911. Este chat no recopila información personal.',
       placeholder: 'Pregunte sobre los servicios del municipio...', ask: 'Preguntar', contact: 'Contacto',
       source: 'Fuente', thinking: 'Consultando las fuentes del municipio...',
+      about: 'Acerca de este asistente',
+      feedback: { helpful: 'Útil', notHelpful: 'No útil', thanks: 'Gracias por su comentario.' },
       cardsTitle: 'Temas del municipio',
       cardsSub: 'Toque un tema y la pregunta se hace por usted.',
       tryLabel: 'Pruebe preguntar:',
@@ -425,6 +441,7 @@
   }
   function addBot(data){
     var div=document.createElement('div'); div.className='msg bot';
+    if (data.kind==='emergency' || data.kind==='crisis') div.classList.add('alert');
     var html='<div class="lead">'+linkify(esc(data.lead||''))+'</div>';
     if (data.details && data.details.length){
       html+='<ul>'+data.details.map(function(d){return '<li>'+linkify(esc(d))+'</li>';}).join('')+'</ul>';
@@ -441,7 +458,35 @@
     }
     div.innerHTML=html;
     if (voice.synthOK) attachSpeak(div, div.textContent.replace(/\s+/g,' ').trim(), data.lang);
+    if (data.kind==='answer' || data.kind==='model' || data.kind==='fallback') attachFeedback(div, data);
     chat.appendChild(div); window.scrollTo(0, document.body.scrollHeight);
+  }
+  /* Helpful / not helpful feedback: two small buttons under each answer,
+     model, or fallback response (never on emergency or crisis cards, and
+     never on report-wizard cards, which do not pass through addBot with
+     those kinds). A click posts only the verdict and answer metadata to
+     /api/feedback, then the buttons are replaced by a thanks line; a
+     failed post silently re-enables them. */
+  function attachFeedback(div, data){
+    var row=document.createElement('div'); row.className='feedback';
+    var fb=STR[lang].feedback;
+    var bYes=document.createElement('button'); bYes.type='button'; bYes.className='fbbtn'; bYes.textContent=fb.helpful;
+    var bNo=document.createElement('button'); bNo.type='button'; bNo.className='fbbtn'; bNo.textContent=fb.notHelpful;
+    function send(helpful){
+      bYes.disabled=true; bNo.disabled=true;
+      fetch('/api/feedback', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ helpful: helpful, kind: data.kind, topicId: (typeof data.topicId==='string' ? data.topicId : null), lang: data.lang || lang }) })
+        .then(function(r){
+          if (!r.ok) throw new Error('feedback failed');
+          row.innerHTML='';
+          var t=document.createElement('span'); t.className='fb-thanks'; t.textContent=STR[lang].feedback.thanks;
+          row.appendChild(t);
+        })
+        .catch(function(){ bYes.disabled=false; bNo.disabled=false; });
+    }
+    bYes.onclick=function(){ send(true); };
+    bNo.onclick=function(){ send(false); };
+    row.appendChild(bYes); row.appendChild(bNo);
+    div.appendChild(row);
   }
   function renderChips(){
     chipsEl.innerHTML='';
@@ -483,6 +528,8 @@
     document.getElementById('cards-title').textContent=STR[lang].cardsTitle;
     document.getElementById('cards-sub').textContent=STR[lang].cardsSub;
     document.getElementById('try-label').textContent=STR[lang].tryLabel;
+    var aboutLink=document.getElementById('about-link');
+    if (aboutLink) aboutLink.textContent=STR[lang].about;
     document.getElementById('btn-en').classList.toggle('active', lang==='en');
     document.getElementById('btn-es').classList.toggle('active', lang==='es');
     document.getElementById('btn-en').setAttribute('aria-pressed', lang==='en' ? 'true' : 'false');
@@ -894,6 +941,8 @@
      exchanges and are never recorded (ask() routes them away above). */
   var chatHistory=[];
   function recordExchange(q, data){
+    /* A crisis response is not a topic and never enters the history. */
+    if (data && data.kind==='crisis') return;
     var a=(data && data.topicId) ? String(data.topicId) : String((data && data.lead) || '').slice(0,160);
     chatHistory.push({ q:String(q).slice(0,300), a:a });
     while (chatHistory.length>3) chatHistory.shift();
