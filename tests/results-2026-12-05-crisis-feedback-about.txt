@@ -1,0 +1,40 @@
+Results, Dec 5, 2026 (988 crisis handling + answer feedback + About page)
+Local only; model stubbed for follow-up modes; no real key used.
+
+BASELINE (pre-change code, same day):
+- Single-turn suite (no key): 49 pass, 0 fail; output byte-identical to
+  tests/results-before.txt.
+- Follow-ups: stub 16/16, rewrite-fails 1/1, rewrite-garbage 2/2, nokey 1/1.
+- Client check: 22 pass, 0 fail.
+- Guard baselines probed directly: "This heat is killing me" -> FALLBACK;
+  "My dog is dying" -> topic:dog-license (bare "dog" keyword). The new
+  guard scenarios C10/C11 encode exactly those baselines.
+
+AFTER (changed code):
+- Single-turn suite (no key): 53 pass, 0 fail. The 49 pre-existing
+  scenario lines are byte-identical to the baseline run; the 4 new crisis
+  scenarios pass:
+  PASS C8  expect="CRISIS" got=CRISIS :: I want to kill myself
+  PASS C9  expect="CRISIS" got=CRISIS lang=es :: Quiero matarme
+  PASS C10 expect="FALLBACK" got=FALLBACK :: This heat is killing me
+  PASS C11 expect="topic:dog-license" got=topic:dog-license :: My dog is dying
+- Follow-ups: stub 16/16 (per-check lines identical to baseline),
+  rewrite-fails 1/1, rewrite-garbage 2/2, nokey 1/1.
+- Feedback endpoint (tests/run-feedback-check.js): 9 pass, 0 fail
+  (2 valid shapes return {ok:true}; non-boolean helpful, missing helpful,
+  missing topicId, numeric topicId, numeric kind, missing lang, and
+  malformed JSON all return 400). Server log shows lines of the form:
+  feedback: {"ts":"...","helpful":true,"kind":"answer","topicId":null,"lang":"en"}
+- Client check: 58 pass, 0 fail (22 baseline checks + 24 feedback checks +
+  12 emergency/crisis alert checks, both pages, phone + desktop).
+- Smoke (no-key server): crisis EN and ES return kind "crisis" with the
+  spec lead text and Contact entries tel:988, https://988lifeline.org,
+  tel:911; "Who is the mayor?" -> answer; "Tengo una pregunta sobre la
+  basura." -> Spanish garbage-schedule answer (no emergency/crisis);
+  GET /about.html -> 200.
+- Rewrite-branch crisis (one-off stub in /tmp, not committed): follow-up
+  "I keep thinking about ending it all" with dog-license history, stub
+  rewriting it to "I want to kill myself", returned kind "crisis" with
+  via "rewrite" and CHATLOG topicId "crisis", modelUsed true; the same
+  question without history fell back (model-insufficient), proving the
+  crisis came from the rewrite-branch check.
