@@ -16,7 +16,7 @@
     :root{
       --bg:#1c1715; --panel:#2a2320; --panel-soft:#241e1b;
       --text:#f2ece6; --muted:#c0b3a6; --border:#4a3f36;
-      --gold-soft:#5c4d1e; --gold-pale:#33291a; --gold-deep:#d9b64a;
+      --gold-soft:#f3e5bb; --gold-pale:#33291a; --gold-deep:#d9b64a;
       --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
     }
   }
@@ -53,8 +53,7 @@
     display:flex;align-items:center;justify-content:center;
     font-family:Georgia,serif;font-weight:700;font-size:.74rem;letter-spacing:.04em;
   }
-  .brand-name{font-family:Georgia,serif;font-size:.92rem;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .brand-sub{display:block;font-family:inherit;font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-soft)}
+  .brand-name{font-family:Georgia,serif;font-size:.92rem;letter-spacing:.02em;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
   .langtoggle{display:flex;background:var(--burgundy-dark);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:3px;flex:0 0 auto}
   .langbtn{
     border:0;background:transparent;color:#f3e5bb;border-radius:999px;
@@ -145,11 +144,12 @@
   button.send:disabled{opacity:.55;cursor:default}
 
   /* ---------- voice (mic input + read-aloud) ---------- */
-  /* One line only: button left, encouragement text right, never wraps.
-     The text truncates with an ellipsis on very narrow frames instead of
-     pushing the bar to a second line. */
+  /* Button left, encouragement text right. The text wraps to a second
+     line on narrow frames rather than truncating with an ellipsis
+     (changed Dec 6, 2026 at the user's direction: the truncated text
+     was unreadable). */
   .voicebar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin:0 0 6px;min-width:0}
-  .voice-enc{font-size:.78rem;line-height:1.25;color:var(--muted);flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .voice-enc{font-size:.78rem;line-height:1.25;color:var(--muted);flex:1 1 auto;min-width:0;white-space:normal;overflow:visible;text-overflow:clip}
   button.mic{
     background:var(--panel);color:var(--burgundy);border:1px solid var(--gold);border-radius:999px;
     padding:7px 13px;cursor:pointer;flex:0 0 auto;font:inherit;font-size:.88rem;font-weight:600;min-height:38px;
@@ -179,7 +179,6 @@
   /* ---------- short frames (small windows, landscape phones) ---------- */
   @media (max-height:540px){
     .embed-note{display:none}
-    .brand-sub{display:none}
     .topbar-in{padding:6px 12px}
   }
 </style>
@@ -190,7 +189,7 @@
   <div class="topbar-in">
     <div class="brand">
       <span class="seal" aria-hidden="true">NB</span>
-      <span class="brand-name"><span id="title">North Bergen Constituent Chatbot</span><span class="brand-sub">Township of North Bergen</span></span>
+      <span class="brand-name"><span id="title">North Bergen Constituent Chatbot</span></span>
     </div>
     <div class="langtoggle" role="group" aria-label="Language / Idioma">
       <button class="langbtn active" id="btn-en" type="button" aria-pressed="true">English</button>
